@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'data.dart';
 import 'matching.dart';
 import 'design.dart';
+import 'welcome.dart';
 
 void toast(BuildContext c,String text) {if(c.mounted) ScaffoldMessenger.of(c).showSnackBar(SnackBar(content:Text(text)));}
 String errorText(Object e) {
@@ -43,13 +44,32 @@ class AuthGate extends StatelessWidget {
   @override Widget build(BuildContext c)=>StreamBuilder<AuthState>(stream:db.auth.onAuthStateChange,builder:(c,s){
     final user=db.auth.currentUser;
     if(s.data?.event==AuthChangeEvent.passwordRecovery)return const PasswordScreen();
-    return user==null?const AuthScreen():AsyncPage<RowData>(key:ValueKey(user.id),load:repo.profile,builder:(c,p,refresh)=>Shell(profile:p,reload:refresh));
+    return user==null?const PublicEntry():AsyncPage<RowData>(key:ValueKey(user.id),load:repo.profile,builder:(c,p,refresh)=>Shell(profile:p,reload:refresh));
   });
 }
 class PasswordScreen extends StatefulWidget {const PasswordScreen({super.key});@override State<PasswordScreen> createState()=>_PasswordScreenState();}
 class _PasswordScreenState extends State<PasswordScreen>{final controller=TextEditingController();bool busy=false;@override void dispose(){controller.dispose();super.dispose();}@override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('Reset password')),body:Padding(padding:const EdgeInsets.all(24),child:Column(children:[field(controller,'New password',obscure:true),FilledButton(onPressed:busy?null:()async{if(controller.text.length<8){toast(c,'Use at least 8 characters.');return;}setState(()=>busy=true);await action(c,()async{await db.auth.updateUser(UserAttributes(password:controller.text));await db.auth.signOut();},success:'Password updated. Sign in again.');if(mounted)setState(()=>busy=false);},child:const Text('Save password'))])));}
+class PublicEntry extends StatefulWidget {
+  const PublicEntry({super.key});
+  @override State<PublicEntry> createState()=>_PublicEntryState();
+}
+class _PublicEntryState extends State<PublicEntry>{
+  String? mode;
+  @override Widget build(BuildContext c){
+    if(mode==null)return WelcomePage(
+      onSignIn:()=>setState(()=>mode='login'),
+      onCandidate:()=>setState(()=>mode='candidate'),
+      onEmployer:()=>setState(()=>mode='employer'),
+    );
+    return PopScope(canPop:false,onPopInvokedWithResult:(didPop,result){if(!didPop)setState(()=>mode=null);},
+      child:AuthScreen(initialRegister:mode!='login',initialRole:mode=='employer'?'employer':'candidate',onBack:()=>setState(()=>mode=null)));
+  }
+}
 class AuthScreen extends StatefulWidget {
-  const AuthScreen({super.key});
+  final bool initialRegister;
+  final String initialRole;
+  final VoidCallback? onBack;
+  const AuthScreen({super.key,this.initialRegister=false,this.initialRole='candidate',this.onBack});
   @override State<AuthScreen> createState()=>_AuthScreenState();
 }
 class _AuthScreenState extends State<AuthScreen>{
@@ -57,6 +77,7 @@ class _AuthScreenState extends State<AuthScreen>{
   final form=GlobalKey<FormState>();
   bool register=false,busy=false,visible=false,awaitingEmail=false;
   String role='candidate'; String? message;
+  @override void initState(){super.initState();register=widget.initialRegister;role=widget.initialRole;}
   @override void dispose(){email.dispose();password.dispose();name.dispose();confirm.dispose();super.dispose();}
   String? validEmail(String? value)=>RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch((value??'').trim())?null:'Enter a valid email address.';
   Future<void> submit() async {
@@ -83,6 +104,7 @@ class _AuthScreenState extends State<AuthScreen>{
   @override Widget build(BuildContext c){
     final colors=Theme.of(c).colorScheme;
     final formCard=ConstrainedBox(constraints:const BoxConstraints(maxWidth:460),child:Card(child:Padding(padding:const EdgeInsets.all(26),child:Form(key:form,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      if(widget.onBack!=null)Align(alignment:Alignment.centerLeft,child:TextButton.icon(onPressed:busy?null:widget.onBack,icon:const Icon(Icons.arrow_back),label:const Text('Back to home'))),gap(12),
       Row(children:[const BrandMark(),const SizedBox(width:12),Text('CareerOS AI',style:Theme.of(c).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800))]),gap(26),
       title(register?'Create your account':'Welcome back',register?'Choose your role and start building your future.':'Sign in to your career workspace.'),
       if(message!=null)...[Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:colors.secondaryContainer,borderRadius:BorderRadius.circular(12)),child:Text(message!,style:TextStyle(color:colors.onSecondaryContainer))),gap()],
