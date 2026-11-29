@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'data.dart';
 import 'matching.dart';
+import 'design.dart';
 
 void toast(BuildContext c,String text) {if(c.mounted) ScaffoldMessenger.of(c).showSnackBar(SnackBar(content:Text(text)));}
 String errorText(Object e) {
@@ -13,7 +14,7 @@ String errorText(Object e) {
   return 'Action failed. Check your connection and permissions, then retry.';
 }
 Future<void> action(BuildContext c,Future<void> Function() work,{String? success}) async {try {await work();if(success!=null) toast(c,success);}catch(e){toast(c,errorText(e));}}
-Widget title(String t,String sub) => Padding(padding:const EdgeInsets.only(bottom:16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(t,style:const TextStyle(fontSize:27,fontWeight:FontWeight.w800,letterSpacing:-.7)),const SizedBox(height:5),Text(sub,style:const TextStyle(color:Colors.black54))]));
+Widget title(String t,String sub) => Padding(padding:const EdgeInsets.only(bottom:16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(t,style:const TextStyle(fontSize:27,fontWeight:FontWeight.w800,letterSpacing:-.7)),const SizedBox(height:5),Text(sub)]));
 Widget gap([double h=12])=>SizedBox(height:h);
 Widget field(TextEditingController c,String label,{int lines=1,TextInputType? type,bool obscure=false,bool required=false})=>Padding(padding:const EdgeInsets.only(bottom:12),child:TextFormField(controller:c,decoration:InputDecoration(labelText:label),maxLines:lines,keyboardType:type,obscureText:obscure,validator:required?(v)=>(v==null||v.trim().isEmpty)?'Required':null:null));
 Widget selectField(String label,String value,List<String> options,ValueChanged<String> change)=>Padding(padding:const EdgeInsets.only(bottom:12),child:DropdownButtonFormField<String>(value:value,decoration:InputDecoration(labelText:label),items:options.map((v)=>DropdownMenuItem(value:v,child:Text(readable(v)))).toList(),onChanged:(v){if(v!=null)change(v);}));
@@ -32,7 +33,7 @@ class _AsyncPageState<T> extends State<AsyncPage<T>> {
   @override void initState(){super.initState();future=widget.load();}
   void refresh(){if(mounted)setState(()=>future=widget.load());}
   @override Widget build(BuildContext c)=>FutureBuilder<T>(future:future,builder:(c,s){
-    if(s.connectionState!=ConnectionState.done)return const Center(child:CircularProgressIndicator());
+    if(s.connectionState!=ConnectionState.done && !s.hasData)return const Center(child:CircularProgressIndicator());
     if(s.hasError)return Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Text(errorText(s.error!)),TextButton(onPressed:refresh,child:const Text('Retry'))]));
     return widget.builder(c,s.data as T,refresh);
   });
@@ -47,19 +48,125 @@ class AuthGate extends StatelessWidget {
 }
 class PasswordScreen extends StatefulWidget {const PasswordScreen({super.key});@override State<PasswordScreen> createState()=>_PasswordScreenState();}
 class _PasswordScreenState extends State<PasswordScreen>{final controller=TextEditingController();bool busy=false;@override void dispose(){controller.dispose();super.dispose();}@override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('Reset password')),body:Padding(padding:const EdgeInsets.all(24),child:Column(children:[field(controller,'New password',obscure:true),FilledButton(onPressed:busy?null:()async{if(controller.text.length<8){toast(c,'Use at least 8 characters.');return;}setState(()=>busy=true);await action(c,()async{await db.auth.updateUser(UserAttributes(password:controller.text));await db.auth.signOut();},success:'Password updated. Sign in again.');if(mounted)setState(()=>busy=false);},child:const Text('Save password'))])));}
-class AuthScreen extends StatefulWidget {const AuthScreen({super.key});@override State<AuthScreen> createState()=>_AuthScreenState();}
-class _AuthScreenState extends State<AuthScreen>{
-  final email=TextEditingController(),password=TextEditingController(),name=TextEditingController();final form=GlobalKey<FormState>();bool register=false,busy=false;String role='candidate';
-  @override void dispose(){email.dispose();password.dispose();name.dispose();super.dispose();}
-  Future<void> submit() async {if(!form.currentState!.validate())return;if(password.text.length<8){toast(context,'Use at least 8 characters.');return;}setState(()=>busy=true);await action(context,()async{if(register){final res=await db.auth.signUp(email:email.text.trim(),password:password.text,data:{'name':name.text.trim(),'role':role});if(res.session==null)toast(context,'Check your email to verify your account, then sign in.');}else{await db.auth.signInWithPassword(email:email.text.trim(),password:password.text);}});if(mounted)setState(()=>busy=false);}
-  @override Widget build(BuildContext c)=>Scaffold(body:Center(child:SingleChildScrollView(padding:const EdgeInsets.all(24),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:440),child:Form(key:form,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[const Icon(Icons.auto_graph_rounded,size:64,color:Color(0xff5659da)),gap(),const Text('CareerOS AI',textAlign:TextAlign.center,style:TextStyle(fontSize:36,fontWeight:FontWeight.w900,letterSpacing:-1.4)),const Text('Discover. Develop. Connect.',textAlign:TextAlign.center),gap(36),title(register?'Create your account':'Welcome back','Your career journey starts here.'),if(register)...[field(name,'Full name',required:true),selectField('Account type',role,['candidate','employer'],(v)=>setState(()=>role=v))],field(email,'Email address',type:TextInputType.emailAddress,required:true),field(password,'Password',obscure:true,required:true),FilledButton(onPressed:busy?null:submit,child:Padding(padding:const EdgeInsets.all(12),child:Text(busy?'Please wait…':register?'Create account':'Sign in'))),TextButton(onPressed:busy?null:()=>setState(()=>register=!register),child:Text(register?'Already registered? Sign in':'New here? Create an account')),if(!register)TextButton(onPressed:busy?null:()async{if(email.text.trim().isEmpty){toast(c,'Enter your email first.');return;}await action(c,()async{await db.auth.resetPasswordForEmail(email.text.trim(),redirectTo:'io.careeros.app://login-callback/');},success:'If registered, check your email for reset instructions.');},child:const Text('Forgot password?'))]))))));
+class AuthScreen extends StatefulWidget {
+  const AuthScreen({super.key});
+  @override State<AuthScreen> createState()=>_AuthScreenState();
 }
-class Shell extends StatefulWidget {final RowData profile;final VoidCallback reload;const Shell({super.key,required this.profile,required this.reload});@override State<Shell> createState()=>_ShellState();}
-class _ShellState extends State<Shell>{int tab=0;@override Widget build(BuildContext c){final p=widget.profile;final role=str(p,'role');late List<Widget> pages;late List<NavigationDestination> nav;
-  if(role=='employer'){pages=[EmployerHome(profile:p),const EmployerJobs(),const NotificationsPage(),ProfilePage(profile:p,onSaved:widget.reload)];nav=const [NavigationDestination(icon:Icon(Icons.dashboard_outlined),label:'Dashboard'),NavigationDestination(icon:Icon(Icons.work_outline),label:'My jobs'),NavigationDestination(icon:Icon(Icons.notifications_outlined),label:'Updates'),NavigationDestination(icon:Icon(Icons.person_outline),label:'Profile')];}
-  else if(role=='admin'){pages=[const AdminPage(),const AdminJobs(),const ReportsPage(),ProfilePage(profile:p,onSaved:widget.reload)];nav=const [NavigationDestination(icon:Icon(Icons.verified_user_outlined),label:'Employers'),NavigationDestination(icon:Icon(Icons.work_outline),label:'Jobs'),NavigationDestination(icon:Icon(Icons.flag_outlined),label:'Reports'),NavigationDestination(icon:Icon(Icons.person_outline),label:'Profile')];}
-  else{pages=[JobsPage(profile:p),SavedPage(profile:p),const ApplicationsPage(),CareerPage(profile:p),ProfilePage(profile:p,onSaved:widget.reload)];nav=const [NavigationDestination(icon:Icon(Icons.search),label:'Discover'),NavigationDestination(icon:Icon(Icons.bookmark_outline),label:'Saved'),NavigationDestination(icon:Icon(Icons.assignment_outlined),label:'Applied'),NavigationDestination(icon:Icon(Icons.auto_awesome_outlined),label:'Career'),NavigationDestination(icon:Icon(Icons.person_outline),label:'Profile')];}
-  return Scaffold(appBar:AppBar(title:const Text('CareerOS',style:TextStyle(fontWeight:FontWeight.w800)),actions:[if(role=='candidate')IconButton(tooltip:'Notifications',onPressed:()=>push(c,const ScaffoldPage(title:'Notifications',child:NotificationsPage())),icon:const Icon(Icons.notifications_outlined)),IconButton(tooltip:'Sign out',onPressed:()=>action(c,()async{await db.auth.signOut();}),icon:const Icon(Icons.logout))]),body:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:960),child:KeyedSubtree(key:ValueKey(tab),child:pages[tab]))),bottomNavigationBar:NavigationBar(selectedIndex:tab,destinations:nav,onDestinationSelected:(v)=>setState(()=>tab=v)));}}
+class _AuthScreenState extends State<AuthScreen>{
+  final email=TextEditingController(),password=TextEditingController(),name=TextEditingController(),confirm=TextEditingController();
+  final form=GlobalKey<FormState>();
+  bool register=false,busy=false,visible=false,awaitingEmail=false;
+  String role='candidate'; String? message;
+  @override void dispose(){email.dispose();password.dispose();name.dispose();confirm.dispose();super.dispose();}
+  String? validEmail(String? value)=>RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch((value??'').trim())?null:'Enter a valid email address.';
+  Future<void> submit() async {
+    if(busy||!form.currentState!.validate())return;
+    setState((){busy=true;message=null;});
+    try{
+      if(register){
+        final res=await db.auth.signUp(email:email.text.trim(),password:password.text,data:{'name':name.text.trim(),'role':role});
+        if(mounted&&res.session==null)setState((){register=false;awaitingEmail=true;message='Check your inbox (and spam folder) for the confirmation email, then sign in.';password.clear();confirm.clear();});
+      }else{await db.auth.signInWithPassword(email:email.text.trim(),password:password.text);}
+    }catch(e){if(mounted)setState(()=>message=errorText(e));}
+    finally{if(mounted)setState(()=>busy=false);}
+  }
+  Future<void> emailAction(bool resend)async{
+    if(validEmail(email.text)!=null){setState(()=>message='Enter your email address first.');return;}
+    setState((){busy=true;message=null;});
+    try{
+      if(resend){await db.auth.resend(type:OtpType.signup,email:email.text.trim());}
+      else{await db.auth.resetPasswordForEmail(email.text.trim(),redirectTo:'io.careeros.app://login-callback/');}
+      if(mounted)setState(()=>message=resend?'If confirmation is pending, check your inbox.':'If the account exists, check your email for password recovery instructions.');
+    }catch(e){if(mounted)setState(()=>message=errorText(e));}
+    finally{if(mounted)setState(()=>busy=false);}
+  }
+  @override Widget build(BuildContext c){
+    final colors=Theme.of(c).colorScheme;
+    final formCard=ConstrainedBox(constraints:const BoxConstraints(maxWidth:460),child:Card(child:Padding(padding:const EdgeInsets.all(26),child:Form(key:form,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      Row(children:[const BrandMark(),const SizedBox(width:12),Text('CareerOS AI',style:Theme.of(c).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800))]),gap(26),
+      title(register?'Create your account':'Welcome back',register?'Choose your role and start building your future.':'Sign in to your career workspace.'),
+      if(message!=null)...[Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:colors.secondaryContainer,borderRadius:BorderRadius.circular(12)),child:Text(message!,style:TextStyle(color:colors.onSecondaryContainer))),gap()],
+      if(register)...[field(name,'Full name',required:true),selectField('I am joining as',role,['candidate','employer'],(v)=>setState(()=>role=v)),Text(role=='candidate'?'Find opportunities and track applications.':'Create a verified company profile and recruit candidates.'),gap()],
+      TextFormField(controller:email,keyboardType:TextInputType.emailAddress,autofillHints:const [AutofillHints.email],decoration:const InputDecoration(labelText:'Email address',prefixIcon:Icon(Icons.email_outlined)),validator:validEmail),gap(),
+      TextFormField(controller:password,obscureText:!visible,autofillHints:[register?AutofillHints.newPassword:AutofillHints.password],decoration:InputDecoration(labelText:'Password',prefixIcon:const Icon(Icons.lock_outline),suffixIcon:IconButton(tooltip:visible?'Hide password':'Show password',icon:Icon(visible?Icons.visibility_off_outlined:Icons.visibility_outlined),onPressed:()=>setState(()=>visible=!visible))),validator:(v)=>(v??'').length<8?'Use at least 8 characters.':null),gap(),
+      if(register)...[TextFormField(controller:confirm,obscureText:!visible,decoration:const InputDecoration(labelText:'Confirm password'),validator:(v)=>v!=password.text?'Passwords do not match.':null),gap()],
+      FilledButton(onPressed:busy?null:submit,child:busy?const SizedBox.square(dimension:20,child:CircularProgressIndicator(strokeWidth:2)):Text(register?'Create account':'Sign in')),
+      TextButton(onPressed:busy?null:()=>setState((){register=!register;message=null;confirm.clear();}),child:Text(register?'Already have an account? Sign in':'New to CareerOS? Create an account')),
+      if(!register)...[TextButton(onPressed:busy?null:()=>emailAction(false),child:const Text('Forgot password?')),TextButton(onPressed:busy?null:()=>emailAction(true),child:Text(awaitingEmail?'Resend confirmation email':'Resend verification email'))],
+    ])))));
+    return Scaffold(body:SafeArea(child:Center(child:SingleChildScrollView(padding:const EdgeInsets.all(20),child:LayoutBuilder(builder:(c,box){
+      if(box.maxWidth<860)return formCard;
+      return ConstrainedBox(constraints:const BoxConstraints(maxWidth:1050),child:Row(crossAxisAlignment:CrossAxisAlignment.center,children:[
+        const Expanded(child:HeroPanel(heading:'A smarter path to your next opportunity.',description:'Discover relevant roles, understand your skills and manage every step of your career. One workspace for candidates and employers.')),
+        const SizedBox(width:32),Expanded(child:formCard),
+      ]));
+    })))));
+  }
+}
+class Shell extends StatefulWidget {
+  final RowData profile;final VoidCallback reload;
+  const Shell({super.key,required this.profile,required this.reload});
+  @override State<Shell> createState()=>_ShellState();
+}
+class _ShellState extends State<Shell>{
+  int tab=0;
+  void go(int index)=>setState(()=>tab=index);
+  @override Widget build(BuildContext c){
+    final p=widget.profile,role=str(p,'role');
+    late List<Widget> pages;late List<(IconData,String)> nav;
+    if(role=='employer'){
+      pages=[EmployerHome(profile:p),const EmployerJobs(),const NotificationsPage(),ProfilePage(profile:p,onSaved:widget.reload)];
+      nav=[(Icons.dashboard_outlined,'Overview'),(Icons.work_outline,'Vacancies'),(Icons.notifications_outlined,'Updates'),(Icons.person_outline,'Profile')];
+    }else if(role=='admin'){
+      pages=[const AdminPage(),const AdminJobs(),const ReportsPage(),ProfilePage(profile:p,onSaved:widget.reload)];
+      nav=[(Icons.verified_user_outlined,'Employers'),(Icons.work_outline,'Jobs'),(Icons.flag_outlined,'Reports'),(Icons.person_outline,'Profile')];
+    }else{
+      pages=[CandidateOverview(profile:p,go:go),JobsPage(profile:p),SavedPage(profile:p),const ApplicationsPage(),CareerPage(profile:p),ProfilePage(profile:p,onSaved:widget.reload)];
+      nav=[(Icons.space_dashboard_outlined,'Home'),(Icons.search,'Explore'),(Icons.bookmark_outline,'Saved'),(Icons.assignment_outlined,'Applied'),(Icons.auto_awesome_outlined,'Career'),(Icons.person_outline,'Profile')];
+    }
+    final wide=MediaQuery.sizeOf(c).width>=850;
+    final content=Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:1050),child:KeyedSubtree(key:ValueKey(tab),child:pages[tab])));
+    return Scaffold(
+      appBar:AppBar(title:const Row(children:[BrandMark(size:34),SizedBox(width:10),Text('CareerOS',style:TextStyle(fontWeight:FontWeight.w800))]),actions:[
+        if(role=='candidate')IconButton(tooltip:'Notifications',onPressed:()=>push(c,const ScaffoldPage(title:'Notifications',child:NotificationsPage())),icon:const Icon(Icons.notifications_outlined)),
+        IconButton(tooltip:'Sign out',onPressed:()=>action(c,()async{await db.auth.signOut();}),icon:const Icon(Icons.logout)),
+        const SizedBox(width:8),
+      ]),
+      body:wide?Row(children:[
+        NavigationRail(extended:MediaQuery.sizeOf(c).width>=1150,selectedIndex:tab,onDestinationSelected:go,labelType:MediaQuery.sizeOf(c).width>=1150?NavigationRailLabelType.none:NavigationRailLabelType.all,groupAlignment:-.85,destinations:nav.map((n)=>NavigationRailDestination(icon:Icon(n.$1),label:Text(n.$2))).toList()),
+        const VerticalDivider(width:1),Expanded(child:content),
+      ]):content,
+      bottomNavigationBar:wide?null:NavigationBar(labelBehavior:NavigationDestinationLabelBehavior.onlyShowSelected,selectedIndex:tab,onDestinationSelected:go,destinations:nav.map((n)=>NavigationDestination(icon:Icon(n.$1),label:n.$2)).toList()),
+    );
+  }
+}
+class CandidateOverview extends StatelessWidget{
+  final RowData profile;final ValueChanged<int> go;
+  const CandidateOverview({super.key,required this.profile,required this.go});
+  Future<({List<RowData> jobs,List<RowData> applications,List<RowData> saved,List<RowData> resumes})> load()async{
+    final data=await Future.wait([repo.jobs(),repo.applications(),repo.saved(),repo.resumes()]);
+    return (jobs:data[0],applications:data[1],saved:data[2],resumes:data[3]);
+  }
+  @override Widget build(BuildContext c)=>AsyncPage<({List<RowData> jobs,List<RowData> applications,List<RowData> saved,List<RowData> resumes})>(load:load,builder:(c,d,refresh){
+    final completed=[str(profile,'name').trim().isNotEmpty,str(profile,'headline').trim().isNotEmpty,str(profile,'education').trim().isNotEmpty,joined(profile['skills']).isNotEmpty,str(profile,'location').trim().isNotEmpty,d.resumes.isNotEmpty].where((v)=>v).length;
+    final ranked=[...d.jobs]..sort((a,b)=>(matchJob(profile,b).score??-1).compareTo(matchJob(profile,a).score??-1));
+    return ListView(padding:const EdgeInsets.all(20),children:[
+      HeroPanel(heading:'Welcome, '+str(profile,'name','there')+'.',description:'Your career, organized. Discover opportunities and take the next step with confidence.',action:FilledButton.tonalIcon(onPressed:()=>go(1),icon:const Icon(Icons.search),label:const Text('Explore opportunities'))),
+      gap(18),LayoutBuilder(builder:(c,box){final w=(box.maxWidth-(box.maxWidth>680?24:8))/(box.maxWidth>680?3:2);return Wrap(spacing:box.maxWidth>680?12:8,children:[
+        SizedBox(width:w,child:MetricTile(icon:Icons.work_outline,label:'Open opportunities',value:d.jobs.length>=200?'200+':d.jobs.length.toString(),onTap:()=>go(1))),
+        SizedBox(width:w,child:MetricTile(icon:Icons.assignment_outlined,label:'Applications',value:d.applications.length.toString(),onTap:()=>go(3))),
+        SizedBox(width:w,child:MetricTile(icon:Icons.bookmark_outline,label:'Saved jobs',value:d.saved.length.toString(),onTap:()=>go(2))),
+      ]);}),
+      gap(),panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Row(children:[const Expanded(child:Text('Career profile',style:TextStyle(fontSize:20,fontWeight:FontWeight.w800))),Text((completed/6*100).round().toString()+'%')]),gap(),LinearProgressIndicator(value:completed/6,minHeight:8,borderRadius:BorderRadius.circular(8)),gap(),Text(completed==6?'Your profile checklist is complete. Keep your information up to date.':'Add your headline, education, skills, location and a PDF resume to complete your profile.'),gap(),OutlinedButton.icon(onPressed:()=>go(5),icon:const Icon(Icons.edit_outlined),label:const Text('Manage profile')),
+      ])),
+      gap(16),Row(children:[const Expanded(child:Text('Recommended opportunities',style:TextStyle(fontSize:21,fontWeight:FontWeight.w800))),IconButton(tooltip:'Refresh dashboard',onPressed:refresh,icon:const Icon(Icons.refresh))]),
+      if(ranked.isEmpty)panel(const Column(children:[Icon(Icons.work_outline,size:40),SizedBox(height:12),Text('No open vacancies yet.',style:TextStyle(fontWeight:FontWeight.bold)),SizedBox(height:8),Text('Verified employers have not posted jobs. In the meantime, complete your profile and resume.',textAlign:TextAlign.center)])),
+      ...ranked.take(5).map((j)=>JobCard(job:j,profile:profile,onTap:()async{await push(c,JobDetail(job:j,profile:profile));refresh();})),
+      TextButton(onPressed:()=>go(4),child:const Text('View career insights')),
+    ]);
+  });
+}
 class ScaffoldPage extends StatelessWidget{final String title;final Widget child;const ScaffoldPage({super.key,required this.title,required this.child});@override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:Text(title)),body:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:900),child:child)));}
 
 class JobsPage extends StatefulWidget {final RowData profile;const JobsPage({super.key,required this.profile});@override State<JobsPage> createState()=>_JobsPageState();}

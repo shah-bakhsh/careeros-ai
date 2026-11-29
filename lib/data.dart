@@ -1,5 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:file_picker/file_picker.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 typedef RowData = Map<String, dynamic>;
@@ -15,7 +15,7 @@ String readable(String value) => value.replaceAll('_',' ').replaceAll('onsite','
 class CareerRepository {
   Future<RowData> profile() async => await db.from('profiles').select().eq('id', uid).single();
   Future<void> updateProfile(RowData fields) async { await db.from('profiles').update(fields).eq('id',uid).select('id').single(); }
-  Future<List<RowData>> jobs() async => rows(await db.from('jobs').select('*, companies(name,verified)').eq('status','published').gt('deadline',DateTime.now().toUtc().toIso8601String()).order('created_at',ascending:false).limit(200));
+  Future<List<RowData>> jobs() async => rows(await db.from('jobs').select('*, companies!inner(name,verified)').eq('companies.verified',true).eq('status','published').gt('deadline',DateTime.now().toUtc().toIso8601String()).order('created_at',ascending:false).limit(200));
   Future<RowData?> company() async => await db.from('companies').select().eq('owner_id',uid).maybeSingle();
   Future<List<RowData>> myJobs(String companyId) async => rows(await db.from('jobs').select().eq('company_id',companyId).order('created_at',ascending:false));
   Future<List<RowData>> saved() async => rows(await db.from('saved_jobs').select('job_id,jobs(*,companies(name,verified))').eq('candidate_id',uid).order('created_at',ascending:false));
@@ -23,10 +23,11 @@ class CareerRepository {
   Future<void> unsave(String jobId) async { await db.from('saved_jobs').delete().eq('candidate_id',uid).eq('job_id',jobId); }
   Future<List<RowData>> resumes() async => rows(await db.from('resumes').select().eq('candidate_id',uid).order('created_at',ascending:false));
   Future<void> uploadResume() async {
-    final result=await FilePicker.pickFiles(type:FileType.custom,allowedExtensions:['pdf'],withData:true);
-    if(result==null) return;
-    final file=result.files.single, bytes=result.files.single.bytes;
-    if(bytes==null || bytes.length<5 || bytes.length>5*1024*1024 || String.fromCharCodes(bytes.take(5))!='%PDF-') {throw Exception('Select a valid PDF up to 5 MB.');}
+    final file=await openFile(acceptedTypeGroups: const [XTypeGroup(label:'PDF documents',extensions:['pdf'],mimeTypes:['application/pdf'],uniformTypeIdentifiers:['com.adobe.pdf'])]);
+    if(file==null) return;
+    if(await file.length()>5*1024*1024) throw Exception('Select a valid PDF up to 5 MB.');
+    final bytes=await file.readAsBytes();
+    if(bytes.length<5 || bytes.length>5*1024*1024 || String.fromCharCodes(bytes.take(5))!='%PDF-') {throw Exception('Select a valid PDF up to 5 MB.');}
     final path='$uid/${DateTime.now().microsecondsSinceEpoch}.pdf';
     await db.storage.from('resumes').uploadBinary(path,bytes,fileOptions:const FileOptions(contentType:'application/pdf',upsert:false));
     try {await db.from('resumes').insert({'candidate_id':uid,'path':path,'filename':file.name});}

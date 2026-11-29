@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'screens.dart';
+import 'design.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -23,7 +24,9 @@ class CareerApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'CareerOS AI', debugShowCheckedModeBanner: false,
-    theme: ThemeData(useMaterial3: true, colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff5659da)), scaffoldBackgroundColor: const Color(0xfff6f7fc), inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder(), filled: true, fillColor: Colors.white), cardTheme: const CardThemeData(elevation: 0, margin: EdgeInsets.symmetric(vertical: 6))),
+    theme: careerTheme(Brightness.light),
+    darkTheme: careerTheme(Brightness.dark),
+    themeMode: ThemeMode.system,
     home: const AuthGate(),
   );
 }

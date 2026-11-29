@@ -15,4 +15,10 @@ jobs:
       - run: python3 scripts/bootstrap.py
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
+      - run: flutter build web --dart-define=SUPABASE_URL=https://example.supabase.co --dart-define=SUPABASE_KEY=placeholder
       - run: flutter build apk --debug --dart-define=SUPABASE_URL=https://example.supabase.co --dart-define=SUPABASE_KEY=placeholder
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: careeros-debug-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
