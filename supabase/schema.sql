@@ -204,4 +204,9 @@ create policy career_resume_read on storage.objects for select to authenticated 
 create policy career_resume_cleanup on storage.objects for delete to authenticated using(bucket_id='resumes' and (storage.foldername(name))[1]=(select auth.uid())::text and not exists(select 1 from public.resumes r where r.path=storage.objects.name));
 -- Private functions are not callable via public Data API.
 revoke all on function career_private.new_profile(),career_private.application_event(),career_private.application_transition(),career_private.protect_company() from public;
+create index if not exists applications_resume_candidate_idx on public.applications(resume_id,candidate_id);
+create index if not exists reports_job_idx on public.reports(job_id);
+create index if not exists resumes_candidate_idx on public.resumes(candidate_id);
+create index if not exists saved_jobs_job_idx on public.saved_jobs(job_id);
+
 commit;
