@@ -23,7 +23,7 @@ class CareerRepository {
   Future<void> unsave(String jobId) async { await db.from('saved_jobs').delete().eq('candidate_id',uid).eq('job_id',jobId); }
   Future<List<RowData>> resumes() async => rows(await db.from('resumes').select().eq('candidate_id',uid).order('created_at',ascending:false));
   Future<void> uploadResume() async {
-    final result=await FilePicker.platform.pickFiles(type:FileType.custom,allowedExtensions:['pdf'],withData:true);
+    final result=await FilePicker.pickFiles(type:FileType.custom,allowedExtensions:['pdf'],withData:true);
     if(result==null) return;
     final file=result.files.single, bytes=result.files.single.bytes;
     if(bytes==null || bytes.length<5 || bytes.length>5*1024*1024 || String.fromCharCodes(bytes.take(5))!='%PDF-') {throw Exception('Select a valid PDF up to 5 MB.');}
