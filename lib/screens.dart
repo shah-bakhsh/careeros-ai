@@ -297,7 +297,7 @@ class _JobDetailState extends State<JobDetail>{
         if(mounted){setState(()=>busy=false);refresh();}
       },icon:Icon(state.saved?Icons.bookmark:Icons.bookmark_outline),label:Text(state.saved?'Remove saved job':'Save job')),
       TextButton(onPressed:busy?null:()async{final reason=await prompt(c,'Report listing','Reason');if(reason!=null&&reason.trim().isNotEmpty&&c.mounted)await action(c,()async{await db.from('reports').insert({'job_id':j['id'],'reporter_id':uid,'reason':reason.trim()});},success:'Report submitted.');},child:const Text('Report listing')),
-    ]))));
+    ])))));
   }
 }
 Future<String?> prompt(BuildContext c,String heading,String label) async {final t=TextEditingController();try{return await showDialog<String>(context:c,builder:(d)=>AlertDialog(title:Text(heading),content:TextField(controller:t,decoration:InputDecoration(labelText:label),maxLines:3),actions:[TextButton(onPressed:()=>Navigator.pop(d),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(d,t.text),child:const Text('Confirm'))]));}finally{t.dispose();}}
