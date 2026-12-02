@@ -5,6 +5,7 @@ import 'matching.dart';
 import 'design.dart';
 import 'welcome.dart';
 import 'career_ai.dart';
+import 'job_catalog.dart';
 
 void toast(BuildContext c,String text) {if(c.mounted) ScaffoldMessenger.of(c).showSnackBar(SnackBar(content:Text(text)));}
 String errorText(Object e) {
@@ -192,16 +193,117 @@ class CandidateOverview extends StatelessWidget{
 }
 class ScaffoldPage extends StatelessWidget{final String title;final Widget child;const ScaffoldPage({super.key,required this.title,required this.child});@override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:Text(title)),body:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:900),child:child)));}
 
-class JobsPage extends StatefulWidget {final RowData profile;const JobsPage({super.key,required this.profile});@override State<JobsPage> createState()=>_JobsPageState();}
-class _JobsPageState extends State<JobsPage>{String query='',mode='all',type='all';bool ranked=true;
-  @override Widget build(BuildContext c)=>AsyncPage<List<RowData>>(load:repo.jobs,builder:(c,jobs,refresh){final filtered=jobs.where((j)=>'${j['title']} ${nested(j,'companies')['name']} ${j['location']} ${joined(j['required_skills'])} ${j['category']}'.toLowerCase().contains(query.toLowerCase().trim())&&(mode=='all'||j['work_mode']==mode)&&(type=='all'||j['employment_type']==type)).toList();if(ranked)filtered.sort((a,b)=>(matchJob(widget.profile,b).score??-1).compareTo(matchJob(widget.profile,a).score??-1));return ListView(padding:const EdgeInsets.all(16),children:[title('Find your future.',str(widget.profile,'name').trim().isEmpty?'Discover your next opportunity.':'Welcome, ${str(widget.profile,'name')}.'),TextField(decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'Search jobs, companies or skills'),onChanged:(v)=>setState(()=>query=v)),gap(),Row(children:[Expanded(child:selectField('Work mode',mode,['all','remote','hybrid','onsite'],(v)=>setState(()=>mode=v))),const SizedBox(width:8),Expanded(child:selectField('Job type',type,['all','internship','full-time','part-time','contract'],(v)=>setState(()=>type=v)))]),SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Sort by my skill match'),value:ranked,onChanged:(v)=>setState(()=>ranked=v)),Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text('${filtered.length} opportunities',style:const TextStyle(fontWeight:FontWeight.bold)),IconButton(onPressed:refresh,icon:const Icon(Icons.refresh))]),if(filtered.isEmpty)panel(Padding(padding:const EdgeInsets.symmetric(vertical:16),child:Column(children:[const Icon(Icons.work_outline_rounded,size:48,color:Color(0xff5659da)),gap(),Text(jobs.isEmpty?'Your next opportunity starts here':'No matching opportunities',style:const TextStyle(fontSize:20,fontWeight:FontWeight.bold),textAlign:TextAlign.center),gap(8),Text(jobs.isEmpty?'Verified employers have not published open vacancies yet. Complete your career profile and add your skills to get relevant recommendations when jobs become available.':'Try another keyword or reset your filters.',textAlign:TextAlign.center),gap(16),if(jobs.isEmpty)FilledButton.tonalIcon(onPressed:refresh,icon:const Icon(Icons.refresh),label:const Text('Check for new jobs'))else OutlinedButton(onPressed:(){setState((){mode='all';type='all';});},child:const Text('Reset work and job type filters'))]))),...filtered.map((j)=>JobCard(job:j,profile:widget.profile,onTap:()async{await push(c,JobDetail(job:j,profile:widget.profile));refresh();}))]);});}
-class JobCard extends StatelessWidget{final RowData job,profile;final VoidCallback onTap;const JobCard({super.key,required this.job,required this.profile,required this.onTap});@override Widget build(BuildContext c){final m=matchJob(profile,job);return Card(child:ListTile(contentPadding:const EdgeInsets.all(14),leading:const CircleAvatar(child:Icon(Icons.work_outline)),title:Text(str(job,'title'),style:const TextStyle(fontWeight:FontWeight.bold)),subtitle:Text('${str(nested(job,'companies'),'name','Company')} · ${readable(str(job,'work_mode'))}\n${str(job,'employment_type')} • ${str(job,'location')}'),isThreeLine:true,trailing:m.score==null?const Icon(Icons.chevron_right):Chip(label:Text('${m.score}% fit')),onTap:onTap));}}
-class JobDetail extends StatefulWidget{final RowData job,profile;const JobDetail({super.key,required this.job,required this.profile});@override State<JobDetail> createState()=>_JobDetailState();}
-class _JobDetailState extends State<JobDetail>{bool busy=false;@override Widget build(BuildContext c){final j=widget.job,m=matchJob(widget.profile,j);return Scaffold(appBar:AppBar(title:const Text('Opportunity')),body:ListView(padding:const EdgeInsets.all(20),children:[title(str(j,'title'),str(nested(j,'companies'),'name','Company')),Wrap(spacing:8,children:[Chip(label:Text(str(j,'employment_type'))),Chip(label:Text(readable(str(j,'work_mode')))),Chip(label:Text(str(j,'experience_level')))]),gap(),panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(m.score==null?'Not enough matching data':'${m.score}% profile fit',style:const TextStyle(fontSize:23,fontWeight:FontWeight.bold)),gap(),if(m.score!=null)LinearProgressIndicator(value:m.score!/100),gap(),Text('Matching skills: ${m.matched.join(', ')}'),Text('Skills to develop: ${m.missing.isEmpty?'None listed':m.missing.join(', ')}'),gap(),const Text('Advisory rule-based fit, not a hiring probability.',style:TextStyle(fontSize:12))])),gap(),Text('Location: ${str(j,'location')}\nSalary: ${str(j,'salary').isEmpty?'Not disclosed':str(j,'salary')}\nDeadline: ${str(j,'deadline').split('T').first}'),gap(),const Text('About the role',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),gap(),Text(str(j,'description')),gap(24),FilledButton(onPressed:busy?null:()async{await push(c,ApplyPage(job:j));},child:const Text('Apply for this job')),OutlinedButton(onPressed:busy?null:()async{setState(()=>busy=true);await action(c,()=>repo.save(str(j,'id')),success:'Saved to your list.');if(mounted)setState(()=>busy=false);},child:const Text('Save job')),TextButton(onPressed:busy?null:()async{final reason=await prompt(c,'Report listing','Reason');if(reason!=null&&reason.trim().isNotEmpty&&c.mounted)await action(c,()async{await db.from('reports').insert({'job_id':j['id'],'reporter_id':uid,'reason':reason.trim()});},success:'Report submitted.');},child:const Text('Report listing'))]));}}
+class JobsPage extends StatefulWidget {
+  final RowData profile;
+  const JobsPage({super.key,required this.profile});
+  @override State<JobsPage> createState()=>_JobsPageState();
+}
+class _JobsPageState extends State<JobsPage>{
+  final search=TextEditingController();
+  String query='',mode='all',type='all',level='all';
+  bool ranked=true;
+  @override void dispose(){search.dispose();super.dispose();}
+  void reset(){search.clear();setState((){query='';mode='all';type='all';level='all';});}
+  @override Widget build(BuildContext c)=>AsyncPage<List<RowData>>(load:repo.jobs,builder:(c,jobs,refresh){
+    final filtered=jobs.where((j)=>matchesJob(j,query:query,workMode:mode,jobType:type,level:level)&&isOpenJob(j)).toList();
+    if(ranked)filtered.sort((a,b)=>(matchJob(widget.profile,b).score??-1).compareTo(matchJob(widget.profile,a).score??-1));
+    final colors=Theme.of(c).colorScheme;
+    return ListView(padding:const EdgeInsets.all(20),children:[
+      const HeroPanel(heading:'Find work that fits you.',description:'Discover internships and career opportunities. Search by role, skills or city.'),
+      gap(18),
+      panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        TextField(controller:search,decoration:InputDecoration(prefixIcon:const Icon(Icons.search_rounded),hintText:'Search jobs, companies or skills',suffixIcon:query.isEmpty?null:IconButton(tooltip:'Clear search',onPressed:(){search.clear();setState(()=>query='');},icon:const Icon(Icons.close))),onChanged:(v)=>setState(()=>query=v)),
+        gap(16),
+        LayoutBuilder(builder:(c,box){
+          final cols=box.maxWidth>=700?3:1;final w=(box.maxWidth-(cols-1)*12)/cols;
+          return Wrap(spacing:12,children:[
+            SizedBox(width:w,child:KeyedSubtree(key:ValueKey('mode-$mode'),child:selectField('Work mode',mode,['all','remote','hybrid','onsite'],(v)=>setState(()=>mode=v)))),
+            SizedBox(width:w,child:KeyedSubtree(key:ValueKey('type-$type'),child:selectField('Job type',type,['all','internship','full-time','part-time','contract'],(v)=>setState(()=>type=v)))),
+            SizedBox(width:w,child:KeyedSubtree(key:ValueKey('level-$level'),child:selectField('Experience',level,['all','entry','junior','mid','senior'],(v)=>setState(()=>level=v)))),
+          ]);
+        }),
+        SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Sort by my skill match'),subtitle:const Text('Advisory fit based on your profile'),value:ranked,onChanged:(v)=>setState(()=>ranked=v)),
+        Align(alignment:Alignment.centerRight,child:TextButton.icon(onPressed:reset,icon:const Icon(Icons.filter_alt_off_outlined),label:const Text('Reset filters'))),
+      ])),
+      gap(10),Row(children:[Expanded(child:Text('${filtered.length} opportunities',style:Theme.of(c).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w800))),IconButton(tooltip:'Refresh jobs',onPressed:refresh,icon:const Icon(Icons.refresh))]),
+      if(filtered.isEmpty)panel(Padding(padding:const EdgeInsets.symmetric(vertical:18),child:Column(children:[
+        Icon(Icons.work_outline_rounded,size:48,color:colors.primary),gap(),Text(jobs.isEmpty?'Your next opportunity starts here':'No matching opportunities',style:Theme.of(c).textTheme.titleLarge,textAlign:TextAlign.center),gap(8),
+        Text(jobs.isEmpty?'Verified employers have not published open vacancies yet. Complete your profile and return to check for new listings.':'Try different keywords or reset your filters.',textAlign:TextAlign.center),gap(16),
+        FilledButton.tonalIcon(onPressed:jobs.isEmpty?refresh:reset,icon:Icon(jobs.isEmpty?Icons.refresh:Icons.filter_alt_off_outlined),label:Text(jobs.isEmpty?'Check for jobs':'Reset all filters')),
+      ]))),
+      ...filtered.map((j)=>JobCard(job:j,profile:widget.profile,onTap:()async{await push(c,JobDetail(job:j,profile:widget.profile));refresh();})),
+    ]);
+  });
+}
+class JobCard extends StatelessWidget{
+  final RowData job,profile;final VoidCallback onTap;
+  const JobCard({super.key,required this.job,required this.profile,required this.onTap});
+  @override Widget build(BuildContext c){
+    final m=matchJob(profile,job),company=nested(job,'companies'),colors=Theme.of(c).colorScheme;
+    final skills=(job['required_skills'] as List? ?? []).take(4);
+    return Card(child:InkWell(borderRadius:BorderRadius.circular(18),onTap:onTap,child:Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Container(width:46,height:46,decoration:BoxDecoration(color:colors.primaryContainer,borderRadius:BorderRadius.circular(13)),child:Icon(Icons.business_outlined,color:colors.onPrimaryContainer)),
+        const SizedBox(width:12),
+        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(str(job,'title'),style:Theme.of(c).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w800)),gap(4),
+          Wrap(spacing:5,crossAxisAlignment:WrapCrossAlignment.center,children:[Text(str(company,'name','Company')),if(company['verified']==true&&!str(job,'title').startsWith('[DEMO]'))Icon(Icons.verified_outlined,color:colors.primary,size:16)]),
+        ])),const Icon(Icons.chevron_right),
+      ]),
+      gap(10),Wrap(spacing:6,runSpacing:4,children:[Chip(label:Text(readable(str(job,'work_mode')))),Chip(label:Text(readable(str(job,'employment_type')))),Chip(label:Text(readable(str(job,'experience_level')))),if(m.score!=null)Chip(label:Text('${m.score}% profile fit'))]),
+      if(str(job,'location').isNotEmpty)Text('Location: '+str(job,'location')),
+      if(str(job,'salary').isNotEmpty)Text('Compensation: '+str(job,'salary')),
+      if(skills.isNotEmpty)...[gap(8),Text(skills.join(' • '),style:Theme.of(c).textTheme.bodySmall)],
+      gap(8),Text('Apply by '+str(job,'deadline').split('T').first,style:Theme.of(c).textTheme.bodySmall),
+    ]))));
+  }
+}
+class JobDetail extends StatefulWidget{
+  final RowData job,profile;
+  const JobDetail({super.key,required this.job,required this.profile});
+  @override State<JobDetail> createState()=>_JobDetailState();
+}
+class _JobDetailState extends State<JobDetail>{
+  bool busy=false;
+  @override Widget build(BuildContext c){
+    final j=widget.job,m=matchJob(widget.profile,j),open=isOpenJob(j),colors=Theme.of(c).colorScheme;
+    return Scaffold(appBar:AppBar(title:const Text('Opportunity details')),body:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:800),child:AsyncPage<({bool saved,RowData? application})>(load:()=>repo.jobState(str(j,'id')),builder:(c,state,refresh)=>ListView(padding:const EdgeInsets.all(20),children:[
+      HeroPanel(heading:str(j,'title'),description:str(nested(j,'companies'),'name','Company')),
+      gap(12),
+      if(str(j,'title').startsWith('[DEMO]'))panel(const Text('Training vacancy only. Use synthetic resume information; this is not a real employment offer.')),
+      Wrap(spacing:8,runSpacing:4,children:[Chip(label:Text(readable(str(j,'employment_type')))),Chip(label:Text(readable(str(j,'work_mode')))),Chip(label:Text(readable(str(j,'experience_level'))))]),
+      if(state.application!=null)panel(Row(children:[Icon(Icons.check_circle_outline,color:colors.primary),const SizedBox(width:8),Expanded(child:Text('Application: '+readable(str(state.application!,'status'))))])),
+      panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(m.score==null?'Not enough matching data':'${m.score}% profile fit',style:Theme.of(c).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w800)),gap(),
+        if(m.score!=null)...[LinearProgressIndicator(value:m.score!/100,minHeight:8),gap()],
+        Text('Matching skills: ${m.matched.isEmpty?'None yet':m.matched.join(', ')}'),gap(6),
+        Text('Skills to develop: ${m.missing.isEmpty?'None listed':m.missing.join(', ')}'),gap(),
+        const Text('Advisory rule-based fit, not a hiring probability.',style:TextStyle(fontSize:12)),
+      ])),
+      panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text('Role information',style:Theme.of(c).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.bold)),gap(),
+        Text('Location: ${str(j,'location')}\nSalary: ${str(j,'salary').isEmpty?'Not disclosed':str(j,'salary')}\nDeadline: ${str(j,'deadline').split('T').first}'),
+        gap(16),Text('About the role',style:Theme.of(c).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.bold)),gap(),SelectableText(str(j,'description')),
+      ])),
+      gap(12),
+      FilledButton.icon(onPressed:busy||(!open&&state.application==null)?null:()async{
+        if(state.application!=null){await push(c,ApplicationDetail(application:state.application!));}
+        else{await push(c,ApplyPage(job:j));}refresh();
+      },icon:Icon(state.application!=null?Icons.assignment_outlined:Icons.arrow_forward),label:Text(applicationLabel(alreadyApplied:state.application!=null,open:open))),
+      gap(8),
+      OutlinedButton.icon(onPressed:busy||(!open&&!state.saved)?null:()async{
+        setState(()=>busy=true);
+        await action(c,()=>state.saved?repo.unsave(str(j,'id')):repo.save(str(j,'id')),success:state.saved?'Removed from saved jobs.':'Saved to your list.');
+        if(mounted){setState(()=>busy=false);refresh();}
+      },icon:Icon(state.saved?Icons.bookmark:Icons.bookmark_outline),label:Text(state.saved?'Remove saved job':'Save job')),
+      TextButton(onPressed:busy?null:()async{final reason=await prompt(c,'Report listing','Reason');if(reason!=null&&reason.trim().isNotEmpty&&c.mounted)await action(c,()async{await db.from('reports').insert({'job_id':j['id'],'reporter_id':uid,'reason':reason.trim()});},success:'Report submitted.');},child:const Text('Report listing')),
+    ])))));
+  }
+}
 Future<String?> prompt(BuildContext c,String heading,String label) async {final t=TextEditingController();try{return await showDialog<String>(context:c,builder:(d)=>AlertDialog(title:Text(heading),content:TextField(controller:t,decoration:InputDecoration(labelText:label),maxLines:3),actions:[TextButton(onPressed:()=>Navigator.pop(d),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(d,t.text),child:const Text('Confirm'))]));}finally{t.dispose();}}
 class SavedPage extends StatelessWidget {final RowData profile;const SavedPage({super.key,required this.profile});@override Widget build(BuildContext c)=>AsyncPage<List<RowData>>(load:repo.saved,builder:(c,data,refresh)=>ListView(padding:const EdgeInsets.all(16),children:[title('Saved jobs','Keep track of interesting opportunities.'),if(data.isEmpty)empty('No saved jobs yet.'),...data.map((s){final j=nested(s,'jobs');return Column(children:[if(j.isNotEmpty)JobCard(job:j,profile:profile,onTap:()=>push(c,JobDetail(job:j,profile:profile)))else const ListTile(title:Text('Listing no longer available')),TextButton(onPressed:()async{await action(c,()=>repo.unsave(str(s,'job_id')));refresh();},child:const Text('Remove from saved'))]);})]));}
 class ApplyPage extends StatefulWidget{final RowData job;const ApplyPage({super.key,required this.job});@override State<ApplyPage> createState()=>_ApplyPageState();}
-class _ApplyPageState extends State<ApplyPage>{final letter=TextEditingController();String? selected;bool busy=false;@override void dispose(){letter.dispose();super.dispose();}@override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('Apply')),body:AsyncPage<List<RowData>>(load:repo.resumes,builder:(c,resumes,refresh){final valid=resumes.any((r)=>r['id']==selected)?selected:null;return ListView(padding:const EdgeInsets.all(20),children:[title(str(widget.job,'title'),'Select a resume and send your application.'),const Text('The employer will receive your selected resume and relevant career profile. Submit only if you agree.'),gap(),OutlinedButton.icon(onPressed:busy?null:()async{setState(()=>busy=true);await action(c,repo.uploadResume);if(mounted)setState(()=>busy=false);refresh();},icon:const Icon(Icons.upload_file),label:const Text('Upload PDF resume (max 5 MB)')),gap(),DropdownButtonFormField<String>(value:valid,isExpanded:true,decoration:const InputDecoration(labelText:'Resume'),items:resumes.map((r)=>DropdownMenuItem(value:str(r,'id'),child:Text(str(r,'filename'),overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>setState(()=>selected=v)),gap(),field(letter,'Cover letter (optional)',lines:5),FilledButton(onPressed:busy||valid==null?null:()async{setState(()=>busy=true);try{await repo.apply(str(widget.job,'id'),valid,letter.text.trim());if(c.mounted){toast(c,'Application submitted.');Navigator.pop(c);}}catch(e){toast(c,errorText(e));}finally{if(mounted)setState(()=>busy=false);}},child:const Text('Submit application'))]);}));}
+class _ApplyPageState extends State<ApplyPage>{final letter=TextEditingController();String? selected;bool busy=false;@override void dispose(){letter.dispose();super.dispose();}@override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('Apply')),body:AsyncPage<List<RowData>>(load:repo.resumes,builder:(c,resumes,refresh){final valid=resumes.any((r)=>r['id']==selected)?selected:null;return ListView(padding:const EdgeInsets.all(20),children:[title(str(widget.job,'title'),'Select a resume and send your application.'),const Text('The employer will receive your selected resume and relevant career profile. Submit only if you agree.'),gap(),OutlinedButton.icon(onPressed:busy?null:()async{setState(()=>busy=true);await action(c,repo.uploadResume);if(mounted)setState(()=>busy=false);refresh();},icon:const Icon(Icons.upload_file),label:const Text('Upload PDF resume (max 5 MB)')),gap(),DropdownButtonFormField<String>(value:valid,isExpanded:true,decoration:const InputDecoration(labelText:'Resume'),items:resumes.map((r)=>DropdownMenuItem(value:str(r,'id'),child:Text(str(r,'filename'),overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>setState(()=>selected=v)),gap(),TextField(controller:letter,maxLines:5,maxLength:6000,decoration:const InputDecoration(labelText:'Cover letter (optional)')),FilledButton(onPressed:busy||valid==null?null:()async{setState(()=>busy=true);try{await repo.apply(str(widget.job,'id'),valid,letter.text.trim());if(c.mounted){toast(c,'Application submitted.');Navigator.pop(c);}}catch(e){toast(c,errorText(e));}finally{if(mounted)setState(()=>busy=false);}},child:const Text('Submit application'))]);}));}
 class ApplicationsPage extends StatelessWidget{const ApplicationsPage({super.key});@override Widget build(BuildContext c)=>AsyncPage<List<RowData>>(load:repo.applications,builder:(c,data,refresh)=>ListView(padding:const EdgeInsets.all(16),children:[title('My applications','Track every step of your applications.'),if(data.isEmpty)empty('No applications yet.'),...data.map((a)=>Card(child:ListTile(title:Text(str(nested(a,'jobs'),'title','Previous opportunity')),subtitle:Text(readable(str(a,'status'))),trailing:const Icon(Icons.chevron_right),onTap:()async{await push(c,ApplicationDetail(application:a));refresh();})))]));}
 class ApplicationDetail extends StatelessWidget{final RowData application;const ApplicationDetail({super.key,required this.application});@override Widget build(BuildContext c)=>ScaffoldPage(title:'Application history',child:AsyncPage<List<RowData>>(load:()=>repo.history(str(application,'id')),builder:(c,history,refresh)=>ListView(padding:const EdgeInsets.all(20),children:[title(str(nested(application,'jobs'),'title','Application'),'Recruitment activity'),...history.map((h)=>ListTile(leading:const Icon(Icons.check_circle_outline),title:Text(readable(str(h,'status'))),subtitle:Text(str(h,'created_at').replaceFirst('T',' ').split('.').first))),if(!['hired','rejected','withdrawn'].contains(history.isEmpty?str(application,'status'):str(history.last,'status')))OutlinedButton(onPressed:()async{final confirm=await showDialog<bool>(context:c,builder:(d)=>AlertDialog(title:const Text('Withdraw application?'),content:const Text('This is final. You cannot apply again to the same listing.'),actions:[TextButton(onPressed:()=>Navigator.pop(d,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(d,true),child:const Text('Withdraw'))]));if(confirm==true&&c.mounted){await action(c,()=>repo.status(str(application,'id'),'withdrawn'),success:'Application withdrawn.');refresh();}},child:const Text('Withdraw application'))])));}
 class CareerPage extends StatelessWidget{final RowData profile;const CareerPage({super.key,required this.profile});@override Widget build(BuildContext c)=>AsyncPage<List<RowData>>(load:repo.jobs,builder:(c,data,refresh){final ranked=[...data]..sort((a,b)=>(matchJob(profile,b).score??-1).compareTo(matchJob(profile,a).score??-1));return ListView(padding:const EdgeInsets.all(16),children:[title('Career intelligence','Your next step, made clearer.'),panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Icon(Icons.auto_awesome,color:Color(0xff5659da),size:30),gap(),const Text('Your skill profile',style:TextStyle(fontSize:20,fontWeight:FontWeight.bold)),gap(),Text(joined(profile['skills']).isEmpty?'Add your skills in Profile.':joined(profile['skills'])),gap(),const Text('Explore real AI-powered career pathways or use the existing explainable job matching.'),gap(),FilledButton.icon(onPressed:()=>push(c,CareerAiPage(profile:profile)),icon:const Icon(Icons.auto_awesome),label:const Text('Open AI career studio'))])),gap(),const Text('Best matching opportunities',style:TextStyle(fontSize:19,fontWeight:FontWeight.bold)),if(ranked.isEmpty)empty('No opportunities yet.'),...ranked.take(10).map((j)=>JobCard(job:j,profile:profile,onTap:()=>push(c,JobDetail(job:j,profile:profile))))]);});}

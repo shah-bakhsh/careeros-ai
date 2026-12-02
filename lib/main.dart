@@ -5,8 +5,8 @@ import 'design.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  const url = String.fromEnvironment('SUPABASE_URL');
-  const key = String.fromEnvironment('SUPABASE_KEY');
+  const url = String.fromEnvironment('SUPABASE_URL',defaultValue:'https://czalvfdfwkdundjdqvme.supabase.co');
+  const key = String.fromEnvironment('SUPABASE_KEY',defaultValue:'sb_publishable_KR2OEFSlm6CHyxGMNCF0iQ_OU0fjjQL');
   if (url.isEmpty || key.isEmpty) {
     runApp(const MaterialApp(home: Scaffold(body: Center(child: Padding(padding: EdgeInsets.all(24), child: Text('CareerOS setup required. Run with SUPABASE_URL and SUPABASE_KEY as described in README.md.'))))));
     return;

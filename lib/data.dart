@@ -19,6 +19,12 @@ class CareerRepository {
   Future<RowData?> company() async => await db.from('companies').select().eq('owner_id',uid).maybeSingle();
   Future<List<RowData>> myJobs(String companyId) async => rows(await db.from('jobs').select().eq('company_id',companyId).order('created_at',ascending:false));
   Future<List<RowData>> saved() async => rows(await db.from('saved_jobs').select('job_id,jobs(*,companies(name,verified))').eq('candidate_id',uid).order('created_at',ascending:false));
+  Future<({bool saved,RowData? application})> jobState(String jobId) async {
+    final userId=uid;
+    final savedRow=await db.from('saved_jobs').select('job_id').eq('candidate_id',userId).eq('job_id',jobId).maybeSingle();
+    final application=await db.from('applications').select('*,jobs(title,companies(name))').eq('candidate_id',userId).eq('job_id',jobId).maybeSingle();
+    return (saved:savedRow!=null,application:application);
+  }
   Future<void> save(String jobId) async { await db.from('saved_jobs').insert({'candidate_id':uid,'job_id':jobId}); }
   Future<void> unsave(String jobId) async { await db.from('saved_jobs').delete().eq('candidate_id',uid).eq('job_id',jobId); }
   Future<List<RowData>> resumes() async => rows(await db.from('resumes').select().eq('candidate_id',uid).order('created_at',ascending:false));

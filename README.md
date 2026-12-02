@@ -132,3 +132,6 @@ for analysis, test and Android build results before claiming a working release.
 - `docs/TEST_PLAN.md` — functional and security test checklist.
 - `supabase/schema.sql` — schema, constraints, RLS, storage and triggers.
 - `supabase/verify.sql` — read-only schema inspection queries after installation.
+
+## CareerOS 1.2 quick launch
+The dedicated CareerOS public URL and publishable key are defaults. After bootstrap, run `flutter run -d chrome --web-port=8080` or `flutter run -d emulator-5554`. Explicit Dart defines override defaults. For labeled training vacancies and role acceptance, see [demo and release guide](docs/DEMO_AND_RELEASE.md). Never commit provider secrets.
