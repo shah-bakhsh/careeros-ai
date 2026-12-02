@@ -1,0 +1,7 @@
+# CareerOS 1.2 release hardening
+Base 1831812e866e34e5e4cafb223f76e25416df77c0. Preserve Flutter/Dart, Supabase RLS, AI endpoint and existing accounts. Choose incremental improvements over rewriting working authentication and recruitment. User requested implementation now. Isolate on release/careeros-v1.2, no live schema or auth settings changed because connector unavailable.
+
+1. Add catalog regression tests first (search across terms, compound filters, availability, apply state). CI should fail until job_catalog.dart exists. Implement pure helpers and use them on the search/detail screens.
+2. Make launch simple using existing PUBLIC Supabase URL and publishable key defaults, overridable with dart-defines. Never embed Gemini or server keys. Improve job details with bookmark toggling, duplicate application prevention UI, status feedback, max length and resume selection. Preserve server enforcement.
+3. Add opt-in, clearly labeled demonstration vacancies SQL requiring an existing dedicated verified demo company; do not execute it on live data automatically. Document three-role demo and authentication tradeoff.
+4. Run analyzer/tests/web/Android via CI. Review changes against existing DB grants. Merge only with passing checks; if not yet checked, leave branch and PR for review. Real-device, email and live AI tests remain manual gates. No subagent or local Flutter runner available; self-review and CI used.
