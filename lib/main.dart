@@ -8,7 +8,7 @@ Future<void> main() async {
   const url = String.fromEnvironment('SUPABASE_URL',defaultValue:'https://czalvfdfwkdundjdqvme.supabase.co');
   const key = String.fromEnvironment('SUPABASE_KEY',defaultValue:'sb_publishable_KR2OEFSlm6CHyxGMNCF0iQ_OU0fjjQL');
   if (url.isEmpty || key.isEmpty) {
-    runApp(const MaterialApp(home: Scaffold(body: Center(child: Padding(padding: EdgeInsets.all(24), child: Text('CareerOS setup required. Run with SUPABASE_URL and SUPABASE_KEY as described in README.md.'))))));
+    runApp(const MaterialApp(home: Scaffold(body: Center(child: Padding(padding: EdgeInsets.all(24), child: Text('RochPath setup required. Run with SUPABASE_URL and SUPABASE_KEY as described in README.md.'))))));
     return;
   }
   try {
@@ -23,7 +23,7 @@ class CareerApp extends StatelessWidget {
   const CareerApp({super.key});
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'CareerOS AI', debugShowCheckedModeBanner: false,
+    title: productName, debugShowCheckedModeBanner: false,
     theme: careerTheme(Brightness.light),
     darkTheme: careerTheme(Brightness.dark),
     themeMode: ThemeMode.system,

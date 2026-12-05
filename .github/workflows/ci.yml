@@ -13,6 +13,7 @@ jobs:
         with:
           channel: stable
       - run: python3 scripts/bootstrap.py
+      - run: python3 -m py_compile scripts/apply_brand.py scripts/bootstrap.py
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
       - run: flutter build web --dart-define=SUPABASE_URL=https://example.supabase.co --dart-define=SUPABASE_KEY=placeholder
@@ -20,5 +21,5 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: careeros-debug-apk
+          name: rochpath-debug-apk
           path: build/app/outputs/flutter-apk/app-debug.apk

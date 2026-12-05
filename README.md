@@ -135,3 +135,6 @@ for analysis, test and Android build results before claiming a working release.
 
 ## CareerOS 1.2 quick launch
 The dedicated CareerOS public URL and publishable key are defaults. After bootstrap, run `flutter run -d chrome --web-port=8080` or `flutter run -d emulator-5554`. Explicit Dart defines override defaults. For labeled training vacancies and role acceptance, see [demo and release guide](docs/DEMO_AND_RELEASE.md). Never commit provider secrets.
+
+## RochPath branding (v1.3)
+RochPath is the working public identity of the existing CareerOS AI university project. Repository, Dart package, Android application ID, auth callback scheme, Supabase project, database and accounts remain unchanged. Run `python3 scripts/bootstrap.py` for a clean checkout or `python3 scripts/apply_brand.py` for existing platform directories. Then run Flutter as usual. See [brand guide](docs/BRAND.md).

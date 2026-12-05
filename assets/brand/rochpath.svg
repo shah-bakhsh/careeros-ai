@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="RochPath rising path and sunrise">
+  <rect width="100" height="100" rx="28" fill="#12665b"/>
+  <path d="M23 75V58L43 38L55 50L72 33V50L55 67L43 55Z" fill="#ffffff"/>
+  <circle cx="72" cy="23" r="9" fill="#f6c86a"/>
+</svg>

@@ -24,7 +24,7 @@ void main(){
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(MaterialApp(home:WelcomePage(onCandidate:(){},onEmployer:(){},onSignIn:(){})));
-    expect(find.text('CareerOS AI'),findsWidgets);
+    expect(find.text('RochPath'),findsWidgets);
     expect(tester.takeException(),isNull);
   });
 }

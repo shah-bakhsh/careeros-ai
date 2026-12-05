@@ -29,7 +29,7 @@ node = xml.getroot()
 if not any(x.get(a('name')) == 'android.permission.INTERNET' for x in node.findall('uses-permission')):
     node.insert(0, ET.Element('uses-permission', {a('name'):'android.permission.INTERNET'}))
 app = node.find('application')
-app.set(a('label'),'CareerOS AI')
+app.set(a('label'),'RochPath')
 activity = app.find('activity')
 if not any(d.get(a('scheme')) == 'io.careeros.app' for f in activity.findall('intent-filter') for d in f.findall('data')):
     f = ET.SubElement(activity,'intent-filter')
@@ -41,5 +41,6 @@ if not any(m.get(a('name'))=='flutter_deeplinking_enabled' for m in activity.fin
     ET.SubElement(activity,'meta-data',{a('name'):'flutter_deeplinking_enabled',a('value'):'false'})
 ET.indent(xml,space='    ')
 xml.write(manifest,encoding='utf-8',xml_declaration=True)
+subprocess.run([__import__('sys').executable,str(root/'scripts/apply_brand.py')],cwd=root,check=True)
 subprocess.run([flutter,'pub','get'],cwd=root,check=True)
 print('Platform scaffolding and dependency resolution complete. Run flutter analyze and flutter test next.')
