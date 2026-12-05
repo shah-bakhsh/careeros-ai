@@ -1,7 +1,7 @@
 name: careeros_ai
 description: RochPath — AI-assisted career discovery and recruitment.
 publish_to: none
-version: 1.3.0+4
+version: 1.4.0+5
 environment:
   sdk: '>=3.6.0 <4.0.0'
 dependencies:

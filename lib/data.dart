@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'demo_catalog.dart';
 
 typedef RowData = Map<String, dynamic>;
 final db = Supabase.instance.client;
@@ -24,6 +25,16 @@ class CareerRepository {
     final savedRow=await db.from('saved_jobs').select('job_id').eq('candidate_id',userId).eq('job_id',jobId).maybeSingle();
     final application=await db.from('applications').select('*,jobs(title,companies(name))').eq('candidate_id',userId).eq('job_id',jobId).maybeSingle();
     return (saved:savedRow!=null,application:application);
+  }
+  Future<int> publishDemoJobs() async {
+    final owner=uid;
+    final employer=await profile();
+    final current=await company();
+    if(employer['role']!='employer'||current==null||!canPublishDemoJobs(current,owner))throw StateError('Create and approve the dedicated simulation company first.');
+    final existing=await myJobs(str(current,'id'));
+    final pending=missingDemoJobs(current,ownerId:owner,existing:existing,now:DateTime.now());
+    if(pending.isNotEmpty)await db.from('jobs').insert(pending);
+    return pending.length;
   }
   Future<void> save(String jobId) async { await db.from('saved_jobs').insert({'candidate_id':uid,'job_id':jobId}); }
   Future<void> unsave(String jobId) async { await db.from('saved_jobs').delete().eq('candidate_id',uid).eq('job_id',jobId); }
